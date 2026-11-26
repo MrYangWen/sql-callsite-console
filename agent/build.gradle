@@ -1,0 +1,67 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '9.3.1'
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    bootstrap
+    main {
+        compileClasspath += bootstrap.output
+    }
+    test {
+        compileClasspath += bootstrap.output
+        runtimeClasspath += bootstrap.output
+    }
+    smokeTest
+}
+
+dependencies {
+    implementation 'net.bytebuddy:byte-buddy:1.18.17'
+    testImplementation 'junit:junit:4.13.2'
+    smokeTestRuntimeOnly "com.mysql:mysql-connector-j:${providers.gradleProperty('connectorVersion').getOrElse('8.4.0')}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('runtimeJar', Jar) {
+    archiveFileName = 'sql-callsite-runtime.jar'
+    from(sourceSets.bootstrap.output)
+}
+
+tasks.named('shadowJar') {
+    archiveFileName = 'sql-callsite-agent.jar'
+    relocate 'net.bytebuddy', 'io.github.sqlcallsite.agent.shaded.bytebuddy'
+    manifest {
+        attributes(
+            'Premain-Class': 'io.github.sqlcallsite.agent.SqlAgent',
+            'Boot-Class-Path': 'sql-callsite-runtime.jar',
+            'Multi-Release': 'true'
+        )
+    }
+}
+
+tasks.register('smokeTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs the shaded agent against a test database using MySQL Connector/J.'
+    dependsOn tasks.named('shadowJar'), tasks.named('runtimeJar')
+    classpath = sourceSets.smokeTest.runtimeClasspath
+    mainClass = 'io.github.sqlcallsite.example.AgentSmokeTest'
+
+    def showValues = providers.gradleProperty('showValues').getOrElse('true')
+    def agentFile = tasks.named('shadowJar').flatMap { it.archiveFile }
+    jvmArgumentProviders.add({ ["-javaagent:${agentFile.get().asFile}=${showValues}:io.github.sqlcallsite.example".toString()] } as CommandLineArgumentProvider)
+    args showValues
+
+    def smokeJavaHome = providers.gradleProperty('smokeJavaHome')
+    if (smokeJavaHome.isPresent()) {
+        def executableName = System.getProperty('os.name').startsWith('Windows') ? 'java.exe' : 'java'
+        executable = new File(smokeJavaHome.get(), "bin/${executableName}").absolutePath
+    }
+}

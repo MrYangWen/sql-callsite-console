@@ -1,0 +1,70 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
+
+plugins {
+    id 'java'
+    id 'org.jetbrains.intellij.platform' version '2.20.1'
+}
+
+group = 'io.github.sqlcallsite'
+version = '0.1.5'
+
+evaluationDependsOn(':agent')
+
+repositories {
+    mavenCentral()
+    intellijPlatform {
+        defaultRepositories()
+    }
+}
+
+def ideaHome = providers.gradleProperty('ideaHome')
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    intellijPlatform {
+        if (ideaHome.isPresent()) {
+            local(ideaHome.get())
+        } else {
+            intellijIdea('2026.3')
+        }
+        bundledPlugin('com.intellij.java')
+        testFramework(TestFrameworkType.Platform.INSTANCE)
+        testFramework(TestFrameworkType.Plugin.Java.INSTANCE)
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+intellijPlatform {
+    buildSearchableOptions = false
+    pluginVerification {
+        ides {
+            current()
+        }
+    }
+    pluginConfiguration {
+        ideaVersion {
+            sinceBuild = '263'
+            untilBuild = '263.*'
+        }
+    }
+}
+
+tasks.withType(PrepareSandboxTask).configureEach {
+    def agentTasks = project(':agent').tasks
+    def destination = pluginName.map { "${it}/agent".toString() }
+    from([agentTasks.named('shadowJar'), agentTasks.named('runtimeJar')]) {
+        into(destination)
+    }
+    from('LICENSE') {
+        into(pluginName)
+    }
+}
