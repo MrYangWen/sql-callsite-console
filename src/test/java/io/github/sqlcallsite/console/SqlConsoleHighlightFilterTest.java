@@ -12,8 +12,8 @@ import static org.junit.Assert.assertNotEquals;
 public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
     private static final String TIMESTAMP = "2026-11-27 14:30:21.087";
     private static final String THREAD = "[worker-1]";
-    private static final String CLASS_NAME = "UserService";
-    private static final String SOURCE = "com.example." + CLASS_NAME + ".findActive [" + CLASS_NAME + ".java:42]";
+    private static final String SOURCE_LOCATION = "UserService.java:42";
+    private static final String SOURCE = "com.example.UserService.findActive [" + SOURCE_LOCATION + "]";
 
     public void testHighlightsSqlAndMetadataAtDocumentOffsets() {
         String line = sqlLine("[SQL 8 ms] SeLeCt account_id FROM accounts WHERE account_id = 495 AND name = 'Alice | Bob'");
@@ -110,8 +110,8 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
                 assertNotNull(attributes.getForegroundColor());
                 highlights.put(text, attributes);
             } else {
-                assertEquals(CLASS_NAME, text);
-                assertEquals(line.indexOf(SOURCE) + SOURCE.indexOf('[') + 1, start - offset);
+                assertEquals(SOURCE_LOCATION, text);
+                assertEquals(line.indexOf(SOURCE) + SOURCE.indexOf(SOURCE_LOCATION), start - offset);
             }
             previousEnd = end;
         }

@@ -257,7 +257,7 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
         }
     }
 
-    public void testConsoleHighlightsSqlAndLinksOnlyTheBracketedSourceName() {
+    public void testConsoleHighlightsSqlAndLinksTheEntireBracketedSourceLocation() {
         PsiFile source = myFixture.addFileToProject("com/example/Service.java", """
             package com.example;
             public class Service {
@@ -273,10 +273,11 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
             console.initPredefinedFiltersForTests();
             NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
 
-            String sourcePath = "com.example.Service.findUsers [Service.java:4]";
+            String sourceLocation = "Service.java:4";
+            String sourcePath = "com.example.Service.findUsers [" + sourceLocation + "]";
             String text = "Started application\n2026-11-27 14:30:21.087 [worker-1] " + sourcePath
                 + " [SQL 8 ms] SELECT id FROM users WHERE id = 42\n"
-                + "    at com.example.Service.findUsers(Service.java:4)\n";
+                + "    at com.example.Service.findUsers(" + sourceLocation + ")\n";
             console.print(text, ConsoleViewContentType.NORMAL_OUTPUT);
             console.flushDeferredText();
             console.getHyperlinks().waitForPendingFilters(5000);
@@ -288,16 +289,19 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
                 highlight.getStartOffset() == selectOffset && highlight.getEndOffset() == selectOffset + "SELECT".length()
                     && editor.getColorsScheme().getAttributes(DefaultLanguageHighlighterColors.KEYWORD)
                         .equals(highlight.getTextAttributes(editor.getColorsScheme()))));
-            int classStart = text.indexOf("[Service.java:4]") + 1;
+            int locationStart = text.indexOf("[" + sourceLocation + "]") + 1;
+            int locationEnd = locationStart + sourceLocation.length();
             List<RangeHighlighter> links = console.getHyperlinks().findAllHyperlinksOnLine(1);
             assertSize(1, links);
-            assertEquals(classStart, links.getFirst().getStartOffset());
-            assertEquals(classStart + "Service".length(), links.getFirst().getEndOffset());
-            FileHyperlinkInfo info = assertInstanceOf(console.getHyperlinks().getHyperlinkAt(classStart), FileHyperlinkInfo.class);
+            assertEquals(locationStart, links.getFirst().getStartOffset());
+            assertEquals(locationEnd, links.getFirst().getEndOffset());
+            FileHyperlinkInfo info = assertInstanceOf(console.getHyperlinks().getHyperlinkAt(locationStart), FileHyperlinkInfo.class);
+            assertSame(info, console.getHyperlinks().getHyperlinkAt(locationStart + sourceLocation.indexOf("java")));
+            assertSame(info, console.getHyperlinks().getHyperlinkAt(locationEnd - 1));
             OpenFileDescriptor link = info.getDescriptor();
             assertEquals(source.getVirtualFile(), link.getFile());
             assertEquals(3, link.getLine());
-            assertInstanceOf(console.getHyperlinks().getHyperlinkAt(text.lastIndexOf("Service.java:4")), FileHyperlinkInfo.class);
+            assertInstanceOf(console.getHyperlinks().getHyperlinkAt(text.lastIndexOf(sourceLocation)), FileHyperlinkInfo.class);
         } finally {
             Disposer.dispose(console);
         }
