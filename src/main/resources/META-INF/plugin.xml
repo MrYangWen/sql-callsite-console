@@ -3,14 +3,14 @@
     <name>SQL Callsite Console</name>
     <vendor url="https://github.com/MrYangWen/sql-callsite-console">SQL Callsite Console</vendor>
     <description><![CDATA[
-        <p>Automatically print JDBC SQL with bound parameter values, execution time, and a clickable source line when running or debugging a supported local Java or Spring Boot application.</p>
+        <p>Automatically print syntax-highlighted JDBC SQL with bound parameter values, execution time, and a clickable source line when running or debugging a supported local Java or Spring Boot application.</p>
         <p>The first supported driver is MySQL Connector/J. Use the SQL Log Options gear to hide bound values or select business packages.
         To turn logging off for subsequent launches, disable this plugin in Settings | Plugins.</p>
         <p><a href="https://github.com/MrYangWen/sql-callsite-console">Source code</a> |
         <a href="https://github.com/MrYangWen/sql-callsite-console/issues">Report an issue</a></p>
     ]]></description>
     <change-notes><![CDATA[
-        <p>Added a custom plugin icon for the IntelliJ IDEA Plugins list and JetBrains Marketplace.</p>
+        <p>Added theme-aware console highlighting for SQL keywords, values, comments, timing, and batch and error markers. Copying SQL and clicking through to source still work as before.</p>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
@@ -18,6 +18,7 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <runConfigurationExtension implementation="io.github.sqlcallsite.console.SqlRunConfigurationExtension"/>
+        <consoleFilterProvider implementation="io.github.sqlcallsite.console.SqlConsoleHighlightFilterProvider"/>
         <postStartupActivity implementation="io.github.sqlcallsite.console.SqlConsoleStartupActivity"/>
     </extensions>
     <projectListeners>

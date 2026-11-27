@@ -12,14 +12,14 @@ import com.intellij.execution.configurations.ConfigurationFactory;
 import com.intellij.execution.configurations.JavaParameters;
 import com.intellij.execution.executors.DefaultDebugExecutor;
 import com.intellij.execution.executors.DefaultRunExecutor;
-import com.intellij.execution.filters.ExceptionFilter;
 import com.intellij.execution.filters.FileHyperlinkInfo;
-import com.intellij.execution.filters.Filter;
+import com.intellij.execution.impl.ConsoleViewImpl;
 import com.intellij.execution.impl.ExecutionManagerImpl;
 import com.intellij.execution.process.NopProcessHandler;
 import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
+import com.intellij.execution.ui.ConsoleViewContentType;
 import com.intellij.execution.ui.ExecutionConsole;
 import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.execution.ui.RunnerLayoutUi;
@@ -37,12 +37,14 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.ExecutionDataKeys;
 import com.intellij.openapi.actionSystem.impl.ActionButton;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
+import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
+import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.ui.components.JBCheckBox;
@@ -63,6 +65,7 @@ import java.awt.Container;
 import java.awt.Rectangle;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -253,7 +256,7 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
         }
     }
 
-    public void testConsoleFrameResolvesToTheApplicationSourceLine() {
+    public void testConsoleHighlightsSqlAndLinksToTheApplicationSourceLine() {
         PsiFile source = myFixture.addFileToProject("com/example/Service.java", """
             package com.example;
             public class Service {
@@ -262,16 +265,33 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
                 }
             }
             """);
-        ExceptionFilter filter = new ExceptionFilter(getProject(), GlobalSearchScope.projectScope(getProject()));
-        String text = "    at com.example.Service.findUsers(Service.java:4)\n";
-        Filter.Result result = filter.applyFilter(text, text.length());
+        ConsoleViewImpl console = new ConsoleViewImpl(getProject(), true);
+        try {
+            console.getComponent();
+            console.initPredefinedFiltersForTests();
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
 
-        assertNotNull(result);
-        OpenFileDescriptor link = result.getResultItems().stream().map(Filter.ResultItem::getHyperlinkInfo)
-            .filter(FileHyperlinkInfo.class::isInstance).map(FileHyperlinkInfo.class::cast).map(FileHyperlinkInfo::getDescriptor)
-            .findFirst().orElseThrow();
-        assertEquals(source.getVirtualFile(), link.getFile());
-        assertEquals(3, link.getLine());
+            String text = "Started application\n[SQL] 8 ms | SELECT id FROM users WHERE id = 42\n"
+                + "    at com.example.Service.findUsers(Service.java:4)\n";
+            console.print(text, ConsoleViewContentType.NORMAL_OUTPUT);
+            console.flushDeferredText();
+            console.getHyperlinks().waitForPendingFilters(5000);
+
+            Editor editor = console.getEditor();
+            assertEquals(text, editor.getDocument().getText());
+            int selectOffset = text.indexOf("SELECT");
+            assertTrue(Arrays.stream(editor.getMarkupModel().getAllHighlighters()).anyMatch(highlight ->
+                highlight.getStartOffset() == selectOffset && highlight.getEndOffset() == selectOffset + "SELECT".length()
+                    && editor.getColorsScheme().getAttributes(DefaultLanguageHighlighterColors.KEYWORD)
+                        .equals(highlight.getTextAttributes(editor.getColorsScheme()))));
+            FileHyperlinkInfo info = assertInstanceOf(console.getHyperlinks().getHyperlinkAt(text.indexOf("Service.java:4")),
+                FileHyperlinkInfo.class);
+            OpenFileDescriptor link = info.getDescriptor();
+            assertEquals(source.getVirtualFile(), link.getFile());
+            assertEquals(3, link.getLine());
+        } finally {
+            Disposer.dispose(console);
+        }
     }
 
     private RunnerLayoutUiImpl startSession(RunnerAndConfigurationSettings settings, Executor executor, List<String> tabNames)
