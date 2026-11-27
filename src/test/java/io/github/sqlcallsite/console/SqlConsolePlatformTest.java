@@ -257,7 +257,7 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
         }
     }
 
-    public void testConsoleHighlightsSqlAndLinksOnlyTheClassNameToSource() {
+    public void testConsoleHighlightsSqlAndLinksOnlyTheBracketedSourceName() {
         PsiFile source = myFixture.addFileToProject("com/example/Service.java", """
             package com.example;
             public class Service {
@@ -288,7 +288,7 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
                 highlight.getStartOffset() == selectOffset && highlight.getEndOffset() == selectOffset + "SELECT".length()
                     && editor.getColorsScheme().getAttributes(DefaultLanguageHighlighterColors.KEYWORD)
                         .equals(highlight.getTextAttributes(editor.getColorsScheme()))));
-            int classStart = text.indexOf("Service.findUsers");
+            int classStart = text.indexOf("[Service.java:4]") + 1;
             List<RangeHighlighter> links = console.getHyperlinks().findAllHyperlinksOnLine(1);
             assertSize(1, links);
             assertEquals(classStart, links.getFirst().getStartOffset());

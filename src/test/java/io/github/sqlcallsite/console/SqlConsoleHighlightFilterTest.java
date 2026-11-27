@@ -111,7 +111,7 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
                 highlights.put(text, attributes);
             } else {
                 assertEquals(CLASS_NAME, text);
-                assertEquals(line.indexOf(SOURCE) + SOURCE.indexOf(CLASS_NAME), start - offset);
+                assertEquals(line.indexOf(SOURCE) + SOURCE.indexOf('[') + 1, start - offset);
             }
             previousEnd = end;
         }

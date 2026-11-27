@@ -6,8 +6,8 @@
 
 ## 安装与使用
 
-1. 在 IntelliJ IDEA **2026.3** 打开 **Settings → Plugins → ⚙ → Install Plugin from Disk**，选择 `build/distributions/sql-callsite-console-0.1.9.zip`。
-2. 插件启用后，下次 Run 或 Debug 本地 **Application** 或 **Spring Boot** 应用时会自动在 **Console** 打印 SQL，默认展开绑定参数。点击类名（如 `UserService`）可跳转到对应源码行；包名、方法和文件行号以普通文本显示。无需在 **Services** 或运行配置里开启日志。
+1. 在 IntelliJ IDEA **2026.3** 打开 **Settings → Plugins → ⚙ → Install Plugin from Disk**，选择 `build/distributions/sql-callsite-console-0.1.10.zip`。
+2. 插件启用后，下次 Run 或 Debug 本地 **Application** 或 **Spring Boot** 应用时会自动在 **Console** 打印 SQL，默认展开绑定参数。在 `[UserService.java:42]` 中，只有 `UserService` 可点击，跳转到对应源码行；方括号外的完整方法路径不带链接。无需在 **Services** 或运行配置里开启日志。
 3. 如需关闭日志，在 **Settings → Plugins** 禁用 **SQL Callsite Console**，然后停止并重新启动应用。已在运行的 JVM 不会卸载 Agent。
 4. 如需隐藏绑定参数或指定业务包，可点 **Services** 中 **Console** 页签右侧带文字的 **SQL Log Options** 齿轮。插件启用时也会为已有控制台补上按钮。也可打开 **Tools → SQL Log Options**，或按 **Ctrl+Shift+A** 搜索 `SQL Log Options`；有多个应用时可以选择要配置的应用。**Business packages** 留空时使用主类所在包；可以输入多个逗号分隔的包名，例如 `com.example.dao, com.example.service`。设置下次 Run 或 Debug 时生效。
 

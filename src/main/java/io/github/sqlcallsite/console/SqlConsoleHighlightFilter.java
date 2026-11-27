@@ -102,15 +102,16 @@ final class SqlConsoleHighlightFilter implements Filter, DumbAware {
         if (DumbService.isDumb(project)) {
             return;
         }
-        String methodPath = header.group("methodPath");
-        String frame = "at " + methodPath + '(' + header.group("location") + ')';
+        String location = header.group("location");
+        String frame = "at " + header.group("methodPath") + '(' + location + ')';
         Result source = new ExceptionWorker(sourceCache).execute(frame, frame.length());
         HyperlinkInfo link = source == null ? null : source.getFirstHyperlinkInfo();
         if (link != null) {
-            int classEnd = methodPath.lastIndexOf('.');
-            int classStart = methodPath.lastIndexOf('.', classEnd - 1) + 1;
-            int pathOffset = offset + header.start("methodPath");
-            highlights.add(new ResultItem(pathOffset + classStart, pathOffset + classEnd, link));
+            int fileEnd = location.lastIndexOf(':');
+            int extensionStart = location.lastIndexOf('.', fileEnd - 1);
+            int nameEnd = extensionStart > 0 ? extensionStart : fileEnd;
+            int nameStart = offset + header.start("location");
+            highlights.add(new ResultItem(nameStart, nameStart + nameEnd, link));
         }
     }
 
