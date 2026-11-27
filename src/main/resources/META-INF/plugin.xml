@@ -9,6 +9,9 @@
         <p><a href="https://github.com/MrYangWen/sql-callsite-console">Source code</a> |
         <a href="https://github.com/MrYangWen/sql-callsite-console/issues">Report an issue</a></p>
     ]]></description>
+    <change-notes><![CDATA[
+        <p>Added a custom plugin icon for the IntelliJ IDEA Plugins list and JetBrains Marketplace.</p>
+    ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.java</depends>
