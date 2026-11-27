@@ -40,6 +40,7 @@ import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.ui.DialogWrapper;
@@ -256,7 +257,7 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
         }
     }
 
-    public void testConsoleHighlightsSqlAndLinksTheInlineClassPathToSource() {
+    public void testConsoleHighlightsSqlAndLinksOnlyTheClassNameToSource() {
         PsiFile source = myFixture.addFileToProject("com/example/Service.java", """
             package com.example;
             public class Service {
@@ -273,8 +274,8 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
             NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
 
             String sourcePath = "com.example.Service.findUsers [Service.java:4]";
-            String text = "Started application\n2026-11-27 14:30:21.087 | [worker-1] | " + sourcePath
-                + " | [SQL 8 ms] SELECT id FROM users WHERE id = 42\n"
+            String text = "Started application\n2026-11-27 14:30:21.087 [worker-1] " + sourcePath
+                + " [SQL 8 ms] SELECT id FROM users WHERE id = 42\n"
                 + "    at com.example.Service.findUsers(Service.java:4)\n";
             console.print(text, ConsoleViewContentType.NORMAL_OUTPUT);
             console.flushDeferredText();
@@ -287,10 +288,12 @@ public final class SqlConsolePlatformTest extends LightJavaCodeInsightFixtureTes
                 highlight.getStartOffset() == selectOffset && highlight.getEndOffset() == selectOffset + "SELECT".length()
                     && editor.getColorsScheme().getAttributes(DefaultLanguageHighlighterColors.KEYWORD)
                         .equals(highlight.getTextAttributes(editor.getColorsScheme()))));
-            int sourceStart = text.indexOf(sourcePath);
-            FileHyperlinkInfo info = assertInstanceOf(console.getHyperlinks().getHyperlinkAt(sourceStart), FileHyperlinkInfo.class);
-            assertSame(info, console.getHyperlinks().getHyperlinkAt(sourceStart + sourcePath.length() - 1));
-            assertNull(console.getHyperlinks().getHyperlinkAt(selectOffset));
+            int classStart = text.indexOf("Service.findUsers");
+            List<RangeHighlighter> links = console.getHyperlinks().findAllHyperlinksOnLine(1);
+            assertSize(1, links);
+            assertEquals(classStart, links.getFirst().getStartOffset());
+            assertEquals(classStart + "Service".length(), links.getFirst().getEndOffset());
+            FileHyperlinkInfo info = assertInstanceOf(console.getHyperlinks().getHyperlinkAt(classStart), FileHyperlinkInfo.class);
             OpenFileDescriptor link = info.getDescriptor();
             assertEquals(source.getVirtualFile(), link.getFile());
             assertEquals(3, link.getLine());

@@ -55,13 +55,13 @@ public final class JdbcEvents {
             StackTraceElement source = execution.source;
             StringBuilder header = new StringBuilder();
             TIMESTAMP.formatTo(LocalDateTime.now(), header);
-            header.append(" | [");
+            header.append(" [");
             appendThreadName(header, Thread.currentThread().getName());
-            header.append("] | ").append(source.getClassName()).append('.').append(source.getMethodName())
-                .append(" [").append(source.getFileName()).append(':').append(source.getLineNumber()).append("] | [SQL ")
+            header.append("] ").append(source.getClassName()).append('.').append(source.getMethodName())
+                .append(" [").append(source.getFileName()).append(':').append(source.getLineNumber()).append("] [SQL ")
                 .append(millis).append(" ms");
             if (failure != null) {
-                header.append(" | failed (").append(failure.getClass().getName()).append(')');
+                header.append(" failed (").append(failure.getClass().getName()).append(')');
             }
 
             StringBuilder message = new StringBuilder();
@@ -72,7 +72,7 @@ public final class JdbcEvents {
                 }
                 message.append(header);
                 if (execution.batch) {
-                    message.append(" | batch ").append(index + 1).append('/').append(count);
+                    message.append(" batch ").append(index + 1).append('/').append(count);
                 }
                 message.append("] ").append(execution.queries.get(index));
             }

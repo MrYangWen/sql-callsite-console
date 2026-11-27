@@ -3,14 +3,14 @@
     <name>SQL Callsite Console</name>
     <vendor url="https://github.com/MrYangWen/sql-callsite-console">SQL Callsite Console</vendor>
     <description><![CDATA[
-        <p>Automatically print syntax-highlighted JDBC SQL with bound parameter values when running or debugging a supported local Java or Spring Boot application. Each line starts with a millisecond timestamp, the executing thread, and a clickable source location.</p>
+        <p>Automatically print syntax-highlighted JDBC SQL with bound parameter values when running or debugging a supported local Java or Spring Boot application. Each line starts with a millisecond timestamp, the executing thread, and a source location. Click the class name to jump to the source line.</p>
         <p>The first supported driver is MySQL Connector/J. Use the SQL Log Options gear to hide bound values or select business packages.
         To turn logging off for subsequent launches, disable this plugin in Settings | Plugins.</p>
         <p><a href="https://github.com/MrYangWen/sql-callsite-console">Source code</a> |
         <a href="https://github.com/MrYangWen/sql-callsite-console/issues">Report an issue</a></p>
     ]]></description>
     <change-notes><![CDATA[
-        <p>SQL logs now show the local completion time to the millisecond, thread name, and clickable class and source line before the highlighted SQL. Elapsed time, failure, and batch information stay in the SQL label.</p>
+        <p>SQL log fields use single spaces instead of pipes. Only the class name is a source link; the package, method, and file location remain plain text.</p>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>

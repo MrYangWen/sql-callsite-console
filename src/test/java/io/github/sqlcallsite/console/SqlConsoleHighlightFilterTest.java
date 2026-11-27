@@ -12,19 +12,20 @@ import static org.junit.Assert.assertNotEquals;
 public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
     private static final String TIMESTAMP = "2026-11-27 14:30:21.087";
     private static final String THREAD = "[worker-1]";
-    private static final String SOURCE = "com.example.UserService.findActive [UserService.java:42]";
+    private static final String CLASS_NAME = "UserService";
+    private static final String SOURCE = "com.example." + CLASS_NAME + ".findActive [" + CLASS_NAME + ".java:42]";
 
     public void testHighlightsSqlAndMetadataAtDocumentOffsets() {
-        String line = sqlLine("[SQL 8 ms] SeLeCt account_id FROM accounts WHERE account_id = 495 AND name = 'Alice'");
+        String line = sqlLine("[SQL 8 ms] SeLeCt account_id FROM accounts WHERE account_id = 495 AND name = 'Alice | Bob'");
 
         Map<String, TextAttributes> highlights = highlights(line, 121);
 
-        assertContainsElements(highlights.keySet(), TIMESTAMP, THREAD, "[SQL", "8 ms", "SeLeCt", "FROM", "WHERE", "495", "AND", "'Alice'");
-        assertNotEquals(highlights.get("SeLeCt").getForegroundColor(), highlights.get("'Alice'").getForegroundColor());
+        assertContainsElements(highlights.keySet(), TIMESTAMP, THREAD, "[SQL", "8 ms", "SeLeCt", "FROM", "WHERE", "495", "AND", "'Alice | Bob'");
+        assertNotEquals(highlights.get("SeLeCt").getForegroundColor(), highlights.get("'Alice | Bob'").getForegroundColor());
     }
 
     public void testDistinguishesFailureAndBatchMarkersFromSql() {
-        String line = sqlLine("[SQL 42 ms | failed (java.sql.SQLException) | batch 1/2] UPDATE accounts SET enabled = 0");
+        String line = sqlLine("[SQL 42 ms failed (java.sql.SQLException) batch 1/2] UPDATE accounts SET enabled = 0");
 
         Map<String, TextAttributes> highlights = highlights(line, 0);
 
@@ -58,6 +59,13 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
         assertContainsElements(highlights("[SQL] 8 ms | SELECT 1\n", 7).keySet(), "[SQL]", "8 ms", "SELECT", "1");
     }
 
+    public void testStillHighlightsPipeSeparatedSqlOutput() {
+        String line = TIMESTAMP + " | " + THREAD + " | " + SOURCE
+            + " | [SQL 42 ms | failed (java.sql.SQLException) | batch 1/2] SELECT 1\n";
+        assertContainsElements(highlights(line, 27).keySet(), TIMESTAMP, THREAD, "[SQL", "42 ms",
+            "failed (java.sql.SQLException)", "batch 1/2", "SELECT", "1");
+    }
+
     public void testIgnoresRegularLogsAndNativeSourceFrames() {
         SqlConsoleHighlightFilter filter = new SqlConsoleHighlightFilter(getProject());
         for (String line : new String[] {
@@ -80,7 +88,7 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
     }
 
     private static String sqlLine(String thread, String sql) {
-        return TIMESTAMP + " | " + thread + " | " + SOURCE + " | " + sql + "\n";
+        return TIMESTAMP + " " + thread + " " + SOURCE + " " + sql + "\n";
     }
 
     private Map<String, TextAttributes> highlights(String line, int offset) {
@@ -102,7 +110,8 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
                 assertNotNull(attributes.getForegroundColor());
                 highlights.put(text, attributes);
             } else {
-                assertEquals(SOURCE, text);
+                assertEquals(CLASS_NAME, text);
+                assertEquals(line.indexOf(SOURCE) + SOURCE.indexOf(CLASS_NAME), start - offset);
             }
             previousEnd = end;
         }

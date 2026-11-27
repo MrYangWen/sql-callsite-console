@@ -33,10 +33,11 @@ final class SqlConsoleHighlightFilter implements Filter, DumbAware {
     private static final String FAILURE = "failed \\([^()\\[\\]|\\p{Cc}\\p{Zl}\\p{Zp}]+\\)";
     private static final String BATCH = "batch [0-9]+/[0-9]+";
     private static final Pattern HEADER = Pattern.compile(
-        "(?<timestamp>" + TIMESTAMP + ") \\| (?<thread>" + THREAD + ") \\| "
-            + "(?<source>(?<methodPath>(?:" + IDENTIFIER + "\\.)++(?:" + IDENTIFIER + "|<init>|<clinit>)) "
-            + "\\[(?<location>[^\\[\\]:|\\p{Cc}\\p{Zl}\\p{Zp}]+:[1-9][0-9]{0,8})\\]) \\| "
-            + "(?<label>\\[SQL) (?<duration>[0-9]+ ms)(?: \\| (?<failure>" + FAILURE + "))?(?: \\| (?<batch>" + BATCH + "))?\\] ");
+        "(?<timestamp>" + TIMESTAMP + ")(?<separator> (?:\\| )?)(?<thread>" + THREAD + ")\\k<separator>"
+            + "(?<methodPath>(?:" + IDENTIFIER + "\\.)++(?:" + IDENTIFIER + "|<init>|<clinit>)) "
+            + "\\[(?<location>[^\\[\\]:|\\p{Cc}\\p{Zl}\\p{Zp}]+:[1-9][0-9]{0,8})\\]\\k<separator>"
+            + "(?<label>\\[SQL) (?<duration>[0-9]+ ms)(?:\\k<separator>(?<failure>" + FAILURE + "))?"
+            + "(?:\\k<separator>(?<batch>" + BATCH + "))?\\] ");
     private static final Pattern LEGACY_HEADER = Pattern.compile(
         "(?<label>\\[SQL\\]) (?<duration>[0-9]+ ms) \\| (?:(?<failure>" + FAILURE + ") \\| )?(?:(?<batch>" + BATCH + ") \\| )?");
     private static final Pattern NUMBER = Pattern.compile(
@@ -101,11 +102,15 @@ final class SqlConsoleHighlightFilter implements Filter, DumbAware {
         if (DumbService.isDumb(project)) {
             return;
         }
-        String frame = "at " + header.group("methodPath") + '(' + header.group("location") + ')';
+        String methodPath = header.group("methodPath");
+        String frame = "at " + methodPath + '(' + header.group("location") + ')';
         Result source = new ExceptionWorker(sourceCache).execute(frame, frame.length());
         HyperlinkInfo link = source == null ? null : source.getFirstHyperlinkInfo();
         if (link != null) {
-            highlights.add(new ResultItem(offset + header.start("source"), offset + header.end("source"), link));
+            int classEnd = methodPath.lastIndexOf('.');
+            int classStart = methodPath.lastIndexOf('.', classEnd - 1) + 1;
+            int pathOffset = offset + header.start("methodPath");
+            highlights.add(new ResultItem(pathOffset + classStart, pathOffset + classEnd, link));
         }
     }
 

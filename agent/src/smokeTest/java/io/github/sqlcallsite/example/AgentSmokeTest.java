@@ -115,24 +115,24 @@ public final class AgentSmokeTest {
         String output = buffer.toString("UTF-8");
         console.print(output);
         require(hasLog(output, directLine, "", DIRECT), "Missing direct SQL or source line");
-        require(hasLog(output, failureLine, " \\| failed \\(java\\.sql\\.[^)]+\\)", FAILING), "Missing failed SQL or source line");
-        require(hasLog(output, directBatchLine, " \\| batch 1/2", "INSERT INTO sql_callsite_smoke VALUES (3, 'direct_batch')")
-            && hasLog(output, directBatchLine, " \\| batch 2/2", "INSERT INTO sql_callsite_smoke VALUES (4, 'direct_batch_two')")
+        require(hasLog(output, failureLine, " failed \\(java\\.sql\\.[^)]+\\)", FAILING), "Missing failed SQL or source line");
+        require(hasLog(output, directBatchLine, " batch 1/2", "INSERT INTO sql_callsite_smoke VALUES (3, 'direct_batch')")
+            && hasLog(output, directBatchLine, " batch 2/2", "INSERT INTO sql_callsite_smoke VALUES (4, 'direct_batch_two')")
             && !output.contains("discarded_batch"), "Incorrect direct batch output or source line");
-        require(count(output, " | batch ") == 4, "Expected each batch entry once");
+        require(count(output, " ms batch ") == 4, "Expected each batch entry once");
 
         if (showValues) {
             String normalized = output.replace("O\\'Reilly", "O''Reilly");
             require(hasLog(normalized, preparedLine, "",
                 "SELECT 7 AS n, '?' AS literal, 'O''Reilly 测试' AS label /* ignored ? */, NULL AS nil, X'001AFF' AS payload"),
                 "Wrong prepared SQL or source line");
-            require(hasLog(output, batchLine, " \\| batch 1/2", "INSERT INTO sql_callsite_smoke (id, label) VALUES (1, 'batch_first')")
-                && hasLog(output, batchLine, " \\| batch 2/2", "INSERT INTO sql_callsite_smoke (id, label) VALUES (2, 'batch_second')"),
+            require(hasLog(output, batchLine, " batch 1/2", "INSERT INTO sql_callsite_smoke (id, label) VALUES (1, 'batch_first')")
+                && hasLog(output, batchLine, " batch 2/2", "INSERT INTO sql_callsite_smoke (id, label) VALUES (2, 'batch_second')"),
                 "Prepared batch binding snapshots or line are incorrect");
             require(hasLog(output, streamLine, "", "SELECT ? /* stream or LOB */ AS stream_probe"), "Missing stream marker");
         } else {
-            require(hasLog(output, preparedLine, "", TEMPLATE) && hasLog(output, batchLine, " \\| batch 1/2", INSERT)
-                && hasLog(output, batchLine, " \\| batch 2/2", INSERT) && hasLog(output, streamLine, "", "SELECT ? AS stream_probe"),
+            require(hasLog(output, preparedLine, "", TEMPLATE) && hasLog(output, batchLine, " batch 1/2", INSERT)
+                && hasLog(output, batchLine, " batch 2/2", INSERT) && hasLog(output, streamLine, "", "SELECT ? AS stream_probe"),
                 "Missing redacted template or source line");
             require(!output.contains("Reilly") && !output.contains("001AFF") && !output.contains("batch_first") && !output.contains("batch_second"),
                 "Bound values leaked while value display was disabled");
@@ -146,7 +146,7 @@ public final class AgentSmokeTest {
     private static boolean hasLog(String output, int line, String metadata, String sql) {
         String source = AgentSmokeTest.class.getName() + ".exercise [AgentSmokeTest.java:" + line + "]";
         String timestamp = "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}";
-        return Pattern.compile("^" + timestamp + Pattern.quote(" | [main] | " + source + " | [SQL ")
+        return Pattern.compile("^" + timestamp + Pattern.quote(" [main] " + source + " [SQL ")
             + "[0-9]+ ms" + metadata + Pattern.quote("] " + sql) + "$", Pattern.MULTILINE).matcher(output).find();
     }
 

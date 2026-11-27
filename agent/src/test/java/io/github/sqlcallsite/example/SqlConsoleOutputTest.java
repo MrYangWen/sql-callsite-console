@@ -51,6 +51,11 @@ public class SqlConsoleOutputTest {
     }
 
     @Test
+    public void preservesPipesInTheSqlBody() throws Exception {
+        assertDisplays("SELECT 'a | b', 1 | 2, 0 || 1", "SELECT 'a | b', 1 | 2, 0 || 1");
+    }
+
+    @Test
     public void escapesThreadNamesWithoutAddingFieldsOrLines() throws Exception {
         Thread thread = Thread.currentThread();
         String originalName = thread.getName();
@@ -68,8 +73,8 @@ public class SqlConsoleOutputTest {
     @Test
     public void usesOneTimestampAndCallsiteForAllEntriesOfAFailedBatch() throws Exception {
         assertLogs(new BatchStatement(), true, null, new SQLException(), Thread.currentThread().getName(),
-            " | failed (java.sql.SQLException) | batch 1/2] UPDATE users SET active = 0",
-            " | failed (java.sql.SQLException) | batch 2/2] UPDATE users SET active = 1");
+            " failed (java.sql.SQLException) batch 1/2] UPDATE users SET active = 0",
+            " failed (java.sql.SQLException) batch 2/2] UPDATE users SET active = 1");
     }
 
     private void assertDisplays(String original, String expected) throws Exception {
@@ -100,7 +105,7 @@ public class SqlConsoleOutputTest {
         assertEquals(output, expected.length + 1, lines.length);
         assertEquals("", lines[expected.length]);
         String source = getClass().getName() + ".assertLogs [SqlConsoleOutputTest.java:" + sourceLine + "]";
-        Pattern header = Pattern.compile(TIMESTAMP + Pattern.quote(" | [" + threadName + "] | " + source + " | [SQL ") + "[0-9]+ ms");
+        Pattern header = Pattern.compile(TIMESTAMP + Pattern.quote(" [" + threadName + "] " + source + " [SQL ") + "[0-9]+ ms");
         String firstHeader = null;
         for (int index = 0; index < expected.length; index++) {
             Matcher matcher = header.matcher(lines[index]);
