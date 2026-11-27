@@ -1,10 +1,14 @@
 package io.github.sqlcallsite.runtime;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 public final class JdbcEvents {
     private static final ThreadLocal<Boolean> ACTIVE = new ThreadLocal<>();
+    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS", Locale.ROOT);
     private static volatile TraceOptions options = TraceOptions.parse(null);
 
     private JdbcEvents() {
@@ -48,23 +52,63 @@ public final class JdbcEvents {
         }
         try {
             long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - execution.started);
-            StringBuilder message = new StringBuilder();
-            for (int index = 0; index < execution.queries.size(); index++) {
-                message.append("[SQL] ").append(millis).append(" ms | ");
-                if (failure != null) {
-                    message.append("failed (").append(failure.getClass().getName()).append(") | ");
-                }
-                if (execution.batch) {
-                    message.append("batch ").append(index + 1).append('/').append(execution.queries.size()).append(" | ");
-                }
-                message.append(execution.queries.get(index)).append('\n');
-            }
             StackTraceElement source = execution.source;
-            message.append("    at ").append(source.getClassName()).append('.').append(source.getMethodName())
-                .append('(').append(source.getFileName()).append(':').append(source.getLineNumber()).append(')');
+            StringBuilder header = new StringBuilder();
+            TIMESTAMP.formatTo(LocalDateTime.now(), header);
+            header.append(" | [");
+            appendThreadName(header, Thread.currentThread().getName());
+            header.append("] | ").append(source.getClassName()).append('.').append(source.getMethodName())
+                .append(" [").append(source.getFileName()).append(':').append(source.getLineNumber()).append("] | [SQL ")
+                .append(millis).append(" ms");
+            if (failure != null) {
+                header.append(" | failed (").append(failure.getClass().getName()).append(')');
+            }
+
+            StringBuilder message = new StringBuilder();
+            int count = execution.queries.size();
+            for (int index = 0; index < count; index++) {
+                if (index > 0) {
+                    message.append(System.lineSeparator());
+                }
+                message.append(header);
+                if (execution.batch) {
+                    message.append(" | batch ").append(index + 1).append('/').append(count);
+                }
+                message.append("] ").append(execution.queries.get(index));
+            }
             System.out.println(message);
         } finally {
             ACTIVE.remove();
+        }
+    }
+
+    private static void appendThreadName(StringBuilder output, String name) {
+        for (int index = 0; index < name.length(); index++) {
+            char character = name.charAt(index);
+            switch (character) {
+                case '\\':
+                case '[':
+                case ']':
+                case '|':
+                    output.append('\\').append(character);
+                    break;
+                case '\n':
+                    output.append("\\n");
+                    break;
+                case '\r':
+                    output.append("\\r");
+                    break;
+                case '\t':
+                    output.append("\\t");
+                    break;
+                default:
+                    if (Character.isISOControl(character) || character == '\u2028' || character == '\u2029') {
+                        String hex = Integer.toHexString(character);
+                        output.append("\\u").append("0000", 0, 4 - hex.length()).append(hex);
+                    } else {
+                        output.append(character);
+                    }
+            }
         }
     }
 

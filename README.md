@@ -6,19 +6,18 @@
 
 ## 安装与使用
 
-1. 在 IntelliJ IDEA **2026.3** 打开 **Settings → Plugins → ⚙ → Install Plugin from Disk**，选择 `build/distributions/sql-callsite-console-0.1.7.zip`。
-2. 插件启用后，下次 Run 或 Debug 本地 **Application** 或 **Spring Boot** 应用时会自动在 **Console** 打印 SQL，默认展开绑定参数。点击 SQL 下一行的源码位置可以直接跳转。无需在 **Services** 或运行配置里开启日志。
+1. 在 IntelliJ IDEA **2026.3** 打开 **Settings → Plugins → ⚙ → Install Plugin from Disk**，选择 `build/distributions/sql-callsite-console-0.1.8.zip`。
+2. 插件启用后，下次 Run 或 Debug 本地 **Application** 或 **Spring Boot** 应用时会自动在 **Console** 打印 SQL，默认展开绑定参数。点击 SQL 前的完整类路径和源码行号可跳转。无需在 **Services** 或运行配置里开启日志。
 3. 如需关闭日志，在 **Settings → Plugins** 禁用 **SQL Callsite Console**，然后停止并重新启动应用。已在运行的 JVM 不会卸载 Agent。
 4. 如需隐藏绑定参数或指定业务包，可点 **Services** 中 **Console** 页签右侧带文字的 **SQL Log Options** 齿轮。插件启用时也会为已有控制台补上按钮。也可打开 **Tools → SQL Log Options**，或按 **Ctrl+Shift+A** 搜索 `SQL Log Options`；有多个应用时可以选择要配置的应用。**Business packages** 留空时使用主类所在包；可以输入多个逗号分隔的包名，例如 `com.example.dao, com.example.service`。设置下次 Run 或 Debug 时生效。
 
 ```text
-[SQL] 8 ms | SELECT id, name FROM users WHERE id = 42 AND status = 'ACTIVE'
-    at com.example.user.UserService.findActive(UserService.java:42)
+2026-11-27 14:30:21.087 | [worker-1] | com.example.user.UserService.findActive [UserService.java:42] | [SQL 8 ms] SELECT id, name FROM users WHERE id = 42 AND status = 'ACTIVE'
 ```
 
-SQL 日志在 **Run / Debug / Services** 的 **Console** 中默认高亮。`[SQL]` 标签、耗时、失败状态和批次标记一目了然，常见 SQL 关键词、字符串、数字和注释按 IDEA 当前配色显示。颜色只应用于控制台，复制和重定向的日志仍是纯文本。
+每条日志依次显示执行完成的日期时间（应用 JVM 本地时区，精确到毫秒）、执行线程、源码位置和 SQL。耗时、失败状态和批次标记放在 SQL 标签内，例如 `[SQL 8 ms | failed (java.sql.SQLException) | batch 1/2]`。在 **Run / Debug / Services** 的 **Console** 中，这些字段和常见 SQL 关键词、字符串、数字及注释按 IDEA 当前配色高亮；复制和重定向的日志不含颜色控制字符。
 
-每条 SQL 占一个逻辑行：模板的换行和缩进会压平，字符串和引用标识符里的空格会保留，其中的换行以 `\n` 或 `\r` 显示。长行由 IDEA 按控制台宽度软换行；如未折行，在 **Settings → Editor → General** 勾选 **Use soft wraps in console**。源码位置仍单独占一行。这只影响日志显示，不改变执行的 SQL。
+每条 SQL 占一个逻辑行：模板的换行和缩进会压平，字符串和引用标识符里的空格会保留，其中的换行以 `\n` 或 `\r` 显示。长行由 IDEA 按控制台宽度软换行；如未折行，在 **Settings → Editor → General** 勾选 **Use soft wraps in console**。这只影响日志显示，不改变执行的 SQL。
 
 完整 SQL 可能包含敏感数据，分享日志前请检查。隐藏绑定参数后，预编译语句会保留 `?`，但直接写进 SQL 文本的字面量不会被隐藏。
 

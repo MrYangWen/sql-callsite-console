@@ -1,14 +1,19 @@
 package io.github.sqlcallsite.console;
 
+import com.intellij.execution.filters.ExceptionInfoCache;
+import com.intellij.execution.filters.ExceptionWorker;
 import com.intellij.execution.filters.Filter;
+import com.intellij.execution.filters.HyperlinkInfo;
 import com.intellij.execution.ui.ConsoleViewContentType;
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
-import com.intellij.openapi.editor.colors.CodeInsightColors;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.search.GlobalSearchScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,9 +27,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class SqlConsoleHighlightFilter implements Filter, DumbAware {
-    private static final String LABEL = "[SQL]";
+    private static final String IDENTIFIER = "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}&&[^\\p{Cc}]]*+";
+    private static final String THREAD = "\\[(?:[^\\[\\]\\\\|\\p{Cc}\\p{Zl}\\p{Zp}]++|\\\\(?:[\\[\\]\\\\|nrt]|u[0-9a-fA-F]{4}))*+\\]";
+    private static final String TIMESTAMP = "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}";
+    private static final String FAILURE = "failed \\([^()\\[\\]|\\p{Cc}\\p{Zl}\\p{Zp}]+\\)";
+    private static final String BATCH = "batch [0-9]+/[0-9]+";
     private static final Pattern HEADER = Pattern.compile(
-        "\\[SQL\\] ([0-9]+ ms) \\| (?:(failed \\([^)\\r\\n]+\\)) \\| )?(?:(batch [0-9]+/[0-9]+) \\| )?");
+        "(?<timestamp>" + TIMESTAMP + ") \\| (?<thread>" + THREAD + ") \\| "
+            + "(?<source>(?<methodPath>(?:" + IDENTIFIER + "\\.)++(?:" + IDENTIFIER + "|<init>|<clinit>)) "
+            + "\\[(?<location>[^\\[\\]:|\\p{Cc}\\p{Zl}\\p{Zp}]+:[1-9][0-9]{0,8})\\]) \\| "
+            + "(?<label>\\[SQL) (?<duration>[0-9]+ ms)(?: \\| (?<failure>" + FAILURE + "))?(?: \\| (?<batch>" + BATCH + "))?\\] ");
+    private static final Pattern LEGACY_HEADER = Pattern.compile(
+        "(?<label>\\[SQL\\]) (?<duration>[0-9]+ ms) \\| (?:(?<failure>" + FAILURE + ") \\| )?(?:(?<batch>" + BATCH + ") \\| )?");
     private static final Pattern NUMBER = Pattern.compile(
         "0[xX][0-9a-fA-F]+|0[bB][01]+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?");
     private static final Set<String> KEYWORDS = Set.of(
@@ -36,12 +50,25 @@ final class SqlConsoleHighlightFilter implements Filter, DumbAware {
         "WHEN", "WHERE", "WINDOW", "WITH");
     private static final int MAX_KEYWORD_LENGTH = KEYWORDS.stream().mapToInt(String::length).max().orElseThrow();
 
+    private final Project project;
+    private final ExceptionInfoCache sourceCache;
+
+    SqlConsoleHighlightFilter(Project project) {
+        this(project, GlobalSearchScope.allScope(project));
+    }
+
+    SqlConsoleHighlightFilter(Project project, GlobalSearchScope searchScope) {
+        this.project = project;
+        sourceCache = new ExceptionInfoCache(project, searchScope);
+    }
+
     @Override
     public @Nullable Result applyFilter(@NotNull String line, int entireLength) {
-        if (!line.startsWith(LABEL + " ")) {
+        boolean legacy = line.startsWith("[SQL] ");
+        if (!legacy && (line.length() <= 7 || line.charAt(4) != '-' || line.charAt(7) != '-')) {
             return null;
         }
-        Matcher header = HEADER.matcher(line);
+        Matcher header = (legacy ? LEGACY_HEADER : HEADER).matcher(line);
         if (!header.lookingAt()) {
             return null;
         }
@@ -54,19 +81,40 @@ final class SqlConsoleHighlightFilter implements Filter, DumbAware {
 
         EditorColorsScheme scheme = EditorColorsManager.getInstance().getGlobalScheme();
         List<ResultItem> highlights = new ArrayList<>();
-        add(highlights, offset, 0, LABEL.length(), foreground(scheme, CodeInsightColors.HYPERLINK_ATTRIBUTES, Font.BOLD));
-        add(highlights, offset, header.start(1), header.end(1), foreground(scheme, DefaultLanguageHighlighterColors.CONSTANT, Font.PLAIN));
-        if (header.start(2) >= 0) {
-            add(highlights, offset, header.start(2), header.end(2), foreground(scheme, ConsoleViewContentType.LOG_ERROR_OUTPUT_KEY, Font.BOLD));
+        if (!legacy) {
+            addMetadata(highlights, offset, header, "timestamp", scheme, DefaultLanguageHighlighterColors.LINE_COMMENT, Font.PLAIN);
+            addMetadata(highlights, offset, header, "thread", scheme, DefaultLanguageHighlighterColors.CONSTANT, Font.PLAIN);
+            addSourceLink(highlights, offset, header);
         }
-        if (header.start(3) >= 0) {
-            add(highlights, offset, header.start(3), header.end(3), foreground(scheme, DefaultLanguageHighlighterColors.LINE_COMMENT, Font.PLAIN));
-        }
+        addMetadata(highlights, offset, header, "label", scheme, DefaultLanguageHighlighterColors.KEYWORD, Font.BOLD);
+        addMetadata(highlights, offset, header, "duration", scheme, DefaultLanguageHighlighterColors.NUMBER, Font.PLAIN);
+        addMetadata(highlights, offset, header, "failure", scheme, ConsoleViewContentType.LOG_ERROR_OUTPUT_KEY, Font.BOLD);
+        addMetadata(highlights, offset, header, "batch", scheme, DefaultLanguageHighlighterColors.LINE_COMMENT, Font.PLAIN);
         highlightSql(line, header.end(), end, offset, scheme, highlights);
 
         Result result = new Result(highlights);
         result.setNextAction(NextAction.CONTINUE_FILTERING);
         return result;
+    }
+
+    private void addSourceLink(List<ResultItem> highlights, int offset, Matcher header) {
+        if (DumbService.isDumb(project)) {
+            return;
+        }
+        String frame = "at " + header.group("methodPath") + '(' + header.group("location") + ')';
+        Result source = new ExceptionWorker(sourceCache).execute(frame, frame.length());
+        HyperlinkInfo link = source == null ? null : source.getFirstHyperlinkInfo();
+        if (link != null) {
+            highlights.add(new ResultItem(offset + header.start("source"), offset + header.end("source"), link));
+        }
+    }
+
+    private static void addMetadata(List<ResultItem> highlights, int offset, Matcher header, String group,
+                                    EditorColorsScheme scheme, TextAttributesKey color, int font) {
+        int start = header.start(group);
+        if (start >= 0) {
+            add(highlights, offset, start, header.end(group), foreground(scheme, color, font));
+        }
     }
 
     private static void highlightSql(String line, int start, int end, int offset, EditorColorsScheme scheme, List<ResultItem> highlights) {

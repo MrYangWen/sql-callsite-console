@@ -10,28 +10,37 @@ import java.util.Map;
 import static org.junit.Assert.assertNotEquals;
 
 public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
-    private final SqlConsoleHighlightFilter filter = new SqlConsoleHighlightFilter();
+    private static final String TIMESTAMP = "2026-11-27 14:30:21.087";
+    private static final String THREAD = "[worker-1]";
+    private static final String SOURCE = "com.example.UserService.findActive [UserService.java:42]";
 
     public void testHighlightsSqlAndMetadataAtDocumentOffsets() {
-        String line = "[SQL] 8 ms | SeLeCt account_id FROM accounts WHERE account_id = 495 AND name = 'Alice'\n";
+        String line = sqlLine("[SQL 8 ms] SeLeCt account_id FROM accounts WHERE account_id = 495 AND name = 'Alice'");
 
         Map<String, TextAttributes> highlights = highlights(line, 121);
 
-        assertContainsElements(highlights.keySet(), "[SQL]", "8 ms", "SeLeCt", "FROM", "WHERE", "495", "AND", "'Alice'");
+        assertContainsElements(highlights.keySet(), TIMESTAMP, THREAD, "[SQL", "8 ms", "SeLeCt", "FROM", "WHERE", "495", "AND", "'Alice'");
         assertNotEquals(highlights.get("SeLeCt").getForegroundColor(), highlights.get("'Alice'").getForegroundColor());
     }
 
     public void testDistinguishesFailureAndBatchMarkersFromSql() {
-        String line = "[SQL] 42 ms | failed (java.sql.SQLException) | batch 1/2 | UPDATE accounts SET enabled = 0\n";
+        String line = sqlLine("[SQL 42 ms | failed (java.sql.SQLException) | batch 1/2] UPDATE accounts SET enabled = 0");
 
         Map<String, TextAttributes> highlights = highlights(line, 0);
 
-        assertContainsElements(highlights.keySet(), "[SQL]", "42 ms", "failed (java.sql.SQLException)", "batch 1/2", "UPDATE", "SET", "0");
-        assertNotEquals(highlights.get("[SQL]").getForegroundColor(), highlights.get("failed (java.sql.SQLException)").getForegroundColor());
+        assertContainsElements(highlights.keySet(), "[SQL", "42 ms", "failed (java.sql.SQLException)", "batch 1/2", "UPDATE", "SET", "0");
+        assertNotEquals(highlights.get("[SQL").getForegroundColor(), highlights.get("failed (java.sql.SQLException)").getForegroundColor());
+    }
+
+    public void testHighlightsEscapedAndEmptyThreadNames() {
+        String thread = "[请求 \\[pool\\] \\| queue \\\\ \\r\\n\\t \\u2028 \\u2029]";
+
+        assertContainsElements(highlights(sqlLine(thread, "[SQL 0 ms] SELECT 1"), 33).keySet(), thread, "SELECT", "1");
+        assertContainsElements(highlights(sqlLine("[]", "[SQL 0 ms] SELECT 1"), 0).keySet(), "[]", "SELECT", "1");
     }
 
     public void testDoesNotHighlightKeywordsInsideQuotesAndComments() {
-        String line = "[SQL] 0 ms | SELECT `ORDER`, \"GROUP\", 'O''Reilly FROM', 'it\\'s DELETE' /* JOIN */ -- LIMIT\n";
+        String line = sqlLine("[SQL 0 ms] SELECT `ORDER`, \"GROUP\", 'O''Reilly FROM', 'it\\'s DELETE' /* JOIN */ -- LIMIT");
 
         Map<String, TextAttributes> highlights = highlights(line, 0);
 
@@ -40,24 +49,42 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
     }
 
     public void testHighlightsThroughTheEndOfLongSql() {
-        String line = "[SQL] 1 ms | SELECT " + "customer_lifetime_value, ".repeat(200) + "id FROM accounts WHERE id = 495\n";
+        String line = sqlLine("[SQL 1 ms] SELECT " + "customer_lifetime_value, ".repeat(200) + "id FROM accounts WHERE id = 495");
 
         assertContainsElements(highlights(line, 80).keySet(), "SELECT", "FROM", "WHERE", "495");
     }
 
+    public void testStillHighlightsLegacySqlOutput() {
+        assertContainsElements(highlights("[SQL] 8 ms | SELECT 1\n", 7).keySet(), "[SQL]", "8 ms", "SELECT", "1");
+    }
+
     public void testIgnoresRegularLogsAndNativeSourceFrames() {
+        SqlConsoleHighlightFilter filter = new SqlConsoleHighlightFilter(getProject());
         for (String line : new String[] {
-            "Application output: [SQL] 8 ms | SELECT 1\n",
+            "Application output: " + sqlLine("[SQL 8 ms] SELECT 1"),
+            sqlLine("[SQL 8 ms] SELECT 1").replace(TIMESTAMP, "2026-11-27 14:30:21.87"),
+            sqlLine("[worker\n1]", "[SQL 8 ms] SELECT 1"),
+            sqlLine("[SQL fast ms] SELECT 1"),
+            sqlLine("[SQL 8 ms]SELECT 1"),
+            sqlLine("[SQL 8 ms] SELECT 1").replace(SOURCE, "service ready"),
             "[SQL] datasource initialized\n",
             "[SQL] fast ms | SELECT 1\n",
-            "[SQL] 8 ms| SELECT 1\n",
             "    at com.example.Service.findUsers(Service.java:42)\n"
         }) {
             assertNull(line, filter.applyFilter(line, 120 + line.length()));
         }
     }
 
+    private static String sqlLine(String sql) {
+        return sqlLine(THREAD, sql);
+    }
+
+    private static String sqlLine(String thread, String sql) {
+        return TIMESTAMP + " | " + thread + " | " + SOURCE + " | " + sql + "\n";
+    }
+
     private Map<String, TextAttributes> highlights(String line, int offset) {
+        SqlConsoleHighlightFilter filter = new SqlConsoleHighlightFilter(getProject());
         Filter.Result result = filter.applyFilter(line, offset + line.length());
         assertNotNull(result);
         assertEquals(Filter.NextAction.CONTINUE_FILTERING, result.getNextAction());
@@ -67,13 +94,16 @@ public final class SqlConsoleHighlightFilterTest extends LightPlatformTestCase {
             int start = item.getHighlightStartOffset();
             int end = item.getHighlightEndOffset();
             assertTrue(start >= previousEnd && end > start && end <= offset + line.length());
-            assertNull(item.getHyperlinkInfo());
-            TextAttributes attributes = item.getHighlightAttributes();
-            assertNotNull(attributes);
-            assertNotNull(attributes.getForegroundColor());
             String text = line.substring(start - offset, end - offset);
             assertFalse(text.contains("\n"));
-            highlights.put(text, attributes);
+            if (item.getHyperlinkInfo() == null) {
+                TextAttributes attributes = item.getHighlightAttributes();
+                assertNotNull(attributes);
+                assertNotNull(attributes.getForegroundColor());
+                highlights.put(text, attributes);
+            } else {
+                assertEquals(SOURCE, text);
+            }
             previousEnd = end;
         }
         return highlights;
