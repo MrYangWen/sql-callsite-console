@@ -3,11 +3,14 @@
     <name>SQL Callsite Console</name>
     <vendor url="https://github.com/MrYangWen/sql-callsite-console">YangWen</vendor>
     <description><![CDATA[
-        <p>Automatically print syntax-highlighted JDBC SQL with bound parameter values when running or debugging a supported local Java or Spring Boot application. Each line starts with a millisecond timestamp, the executing thread, and a source location. Click the file and line number inside the source brackets to jump to the source.</p>
-        <p>The first supported driver is MySQL Connector/J. Use the SQL Log Options gear to hide bound values or select business packages.
-        To turn logging off for subsequent launches, disable this plugin in Settings | Plugins.</p>
-        <p><a href="https://github.com/MrYangWen/sql-callsite-console">Source code</a> |
-        <a href="https://github.com/MrYangWen/sql-callsite-console/issues">Report an issue</a></p>
+        <p><b>English</b></p>
+        <p>See syntax-highlighted JDBC SQL with bound parameter values and execution times in the IntelliJ IDEA console. Logging starts automatically when you run or debug a supported local Java or Spring Boot application directly from the IDE. Each log line shows a millisecond timestamp, the executing thread, and a source location. Click <code>UserService.java:42</code> inside the brackets to jump to that line.</p>
+        <p>Requires IntelliJ IDEA 2026.3. The first supported driver is MySQL Connector/J. Use SQL Log Options to hide bound values or choose the application packages used to locate source lines. To turn logging off for subsequent launches, disable the plugin in Settings | Plugins.</p>
+        <p><b>简体中文</b></p>
+        <p>在 IntelliJ IDEA 控制台查看语法高亮的 JDBC SQL、展开后的绑定参数和执行耗时。通过 IDE 直接运行或调试受支持的本地 Java 或 Spring Boot 应用时，日志自动输出。每条日志包含毫秒级时间、执行线程和源码位置。点击方括号内的 <code>UserService.java:42</code> 即可跳转到对应源码行。</p>
+        <p>适用于 IntelliJ IDEA 2026.3，首个支持的驱动为 MySQL Connector/J。通过 SQL Log Options 可隐藏绑定参数或指定用于定位源码的业务包。若要关闭后续启动的 SQL 日志，在 Settings | Plugins 中禁用插件即可。</p>
+        <p><a href="https://github.com/MrYangWen/sql-callsite-console">Source code / 源码</a> |
+        <a href="https://github.com/MrYangWen/sql-callsite-console/issues">Report an issue / 问题反馈</a></p>
     ]]></description>
     <change-notes><![CDATA[
         <p>Updated the plugin vendor display name to YangWen. The plugin name and ID are unchanged.</p>

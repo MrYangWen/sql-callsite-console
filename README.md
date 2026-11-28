@@ -1,5 +1,7 @@
 # SQL Callsite Console
 
+**简体中文** · [English](README.en.md)
+
 在 IntelliJ IDEA 原有的 **Run / Debug** 控制台显示 JDBC SQL、执行耗时和可点击的业务源码行。不用修改业务代码、JDBC URL 或日志配置。
 
 [源码与项目主页](https://github.com/MrYangWen/sql-callsite-console) · [问题反馈](https://github.com/MrYangWen/sql-callsite-console/issues) · [Apache License 2.0](LICENSE)
