@@ -4,6 +4,12 @@
 
 [源码与项目主页](https://github.com/MrYangWen/sql-callsite-console) · [问题反馈](https://github.com/MrYangWen/sql-callsite-console/issues) · [Apache License 2.0](LICENSE)
 
+## 控制台截图
+
+![IntelliJ IDEA 控制台中的 SQL 高亮日志和可点击的源码位置](docs/screenshots/sql-callsite-console-idea.png)
+
+截图使用模拟数据。点击 `UserService.java:9` 可跳转到执行 SQL 的源码行。
+
 ## 安装与使用
 
 1. 在 IntelliJ IDEA **2026.3** 打开 **Settings → Plugins → ⚙ → Install Plugin from Disk**，选择 `build/distributions/sql-callsite-console-0.1.12.zip`。
